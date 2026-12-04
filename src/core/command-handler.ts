@@ -15,6 +15,7 @@ import { platformCredentialsUrl } from '../platform/credential-grant-client.js';
 import { beginBytedcliLogin, completeBytedcliLogin, pendingBytedcliChallenge, hasBytedcliHome } from '../services/bytedcli-auth.js';
 import { beginLarkCliLogin, completeLarkCliLogin, pendingLarkCliChallenge, hasLarkCliHome } from '../services/lark-cli-auth.js';
 import { isLarkToolBound } from './lark-tool-binding.js';
+import { deliverLoginReply } from './login-reply.js';
 import { isKnownLarkUserScope } from '../utils/lark-scope-catalog.js';
 import { readGlobalConfig, repoPickerScanOptions, isWorkflowFeatureEnabled } from '../global-config.js';
 import { closeResidualIsLocal, describeCloseResidual, parseCloseResidual } from './close-residual.js';
@@ -3843,17 +3844,35 @@ export async function handleCommand(
           await sessionReply(rootId, t('cmd.login.no_credentials', undefined, loc));
           break;
         }
+        if (message.senderType !== 'user') {
+          await sessionReply(rootId, t('cmd.login.human_only', undefined, loc));
+          break;
+        }
         // 授权归属到「发起这条 /login 的人」。token 代表一个人而不是一个 bot：不带
         // 这个 open_id，同 bot 里第二个人 /login 会覆盖第一个人，之后所有人的操作
         // 都在用最后授权那个人的权限。回调仍会用 user_info 复核真实授权人。
         const loginOpenId = message.senderId;
+        const loginReply = (content: string) => deliverLoginReply({
+          location: botCfg2.loginReplyLocation,
+          larkAppId: botCfg2.larkAppId,
+          chatId: message.chatId ?? ds?.chatId,
+          chatType: message.chatType ?? ds?.chatType,
+          threadId: message.threadId,
+          sessionScope: ds?.scope,
+          replyTargetMode: deps.invocationReplyTarget?.mode,
+          senderOpenId: loginOpenId,
+          senderType: message.senderType,
+          content,
+          privateFailureNotice: t('cmd.login.private_delivery_failed', undefined, loc),
+          sessionReply: (text) => sessionReply(rootId, text),
+        });
         // Only sessions created with the new entry use the receiving app here.
         // Existing sessions keep the original login flow below.
         if (ds && isLarkToolBound(botCfg2, config.session.dataDir, ds.session.sessionId)
           && (subCmd === '' || subCmd === 'lark')) {
           const { authUrl } = generateAuthUrl(botCfg2.larkAppId, botCfg2.larkAppSecret,
             normalizeBrand(botCfg2.brand), [], loginOpenId);
-          await sessionReply(rootId, loginPromptLines(authUrl, loc).join('\n'));
+          await loginReply(loginPromptLines(authUrl, loc).join('\n'));
           break;
         }
         // 中心化平台来源：本机已绑定且本 bot 的凭据来源不是 local 时，裸 /login 指向
@@ -3868,7 +3887,7 @@ export async function handleCommand(
         // platform 模式 + 本机未绑定：按矩阵一律拒绝，绝不落到本机扫码——否则扫完也不会被采信。
         if (credSource === 'platform' && !platformCredsUrl && (larkGoverned || bytedcliGoverned)
           && (subCmd === '' || explicitGoverned)) {
-          await sessionReply(rootId, t('cmd.login.platform_unbound', undefined, loc));
+          await loginReply(t('cmd.login.platform_unbound', undefined, loc));
           break;
         }
         if (platformCredsUrl && (subCmd === '' || (credSource === 'platform' && explicitGoverned))) {
@@ -3887,7 +3906,7 @@ export async function handleCommand(
           if (credSource === 'auto' && subCmd === '') {
             lines.push('', t('cmd.login.platform_local_hint', { command: larkGoverned ? 'lark' : 'bytedcli' }, loc));
           }
-          await sessionReply(rootId, lines.join('\n'));
+          await loginReply(lines.join('\n'));
           break;
         }
 
@@ -3919,7 +3938,7 @@ export async function handleCommand(
           // Legacy bot-app OAuth status when lark-cli is not governed by the
           // per-person device-code flow.
           if (!lines.length) lines.push(getTokenStatus(botCfg2.larkAppId, normalizeBrand(botCfg2.brand), loginOpenId));
-          await sessionReply(rootId, lines.join('\n'));
+          await loginReply(lines.join('\n'));
           break;
         }
 
@@ -3960,7 +3979,7 @@ export async function handleCommand(
             else if (status === 'unavailable') doneLines.push(t('cmd.login.bytedcli_unavailable', undefined, loc));
           }
           if (!doneLines.length) doneLines.push(t('cmd.login.no_challenge', undefined, loc));
-          await sessionReply(rootId, doneLines.join('\n'));
+          await loginReply(doneLines.join('\n'));
           break;
         }
 
@@ -3970,10 +3989,10 @@ export async function handleCommand(
           if (loginOpenId) {
             const started = await beginLarkCliLogin(loginOpenId);
             if (!started) {
-              await sessionReply(rootId, t('cmd.login.lark_begin_failed', { detail: 'lark-cli has no provisioned issuer app on the server' }, loc));
+              await loginReply(t('cmd.login.lark_begin_failed', { detail: 'lark-cli has no provisioned issuer app on the server' }, loc));
               break;
             }
-            await sessionReply(rootId, [
+            await loginReply([
               t('cmd.login.lark_title', undefined, loc),
               '',
               t('cmd.login.lark_step1', undefined, loc),
@@ -3984,7 +4003,7 @@ export async function handleCommand(
               t('cmd.login.lark_note', undefined, loc),
             ].join('\n'));
           } else {
-            await sessionReply(rootId, t('cmd.login.no_credentials', undefined, loc));
+            await loginReply(t('cmd.login.no_credentials', undefined, loc));
           }
           break;
         }
@@ -3996,10 +4015,10 @@ export async function handleCommand(
           if (loginOpenId) {
             const started = await beginLarkCliLogin(loginOpenId);
             if (!started) {
-              await sessionReply(rootId, t('cmd.login.lark_begin_failed', { detail: 'no provisioned issuer app' }, loc));
+              await loginReply(t('cmd.login.lark_begin_failed', { detail: 'no provisioned issuer app' }, loc));
               break;
             }
-            await sessionReply(rootId, [
+            await loginReply([
               t('cmd.login.lark_title', undefined, loc), '',
               t('cmd.login.lark_step1', undefined, loc),
               started.authUrl, '',
@@ -4007,7 +4026,7 @@ export async function handleCommand(
               t('cmd.login.lark_note', undefined, loc),
             ].join('\n'));
           } else {
-            await sessionReply(rootId, t('cmd.login.no_credentials', undefined, loc));
+            await loginReply(t('cmd.login.no_credentials', undefined, loc));
           }
           break;
         }
@@ -4026,12 +4045,12 @@ export async function handleCommand(
         if (!isSpecialSubCmd && (hasScopeFlag || hasForce)) {
           const requested = loginTokens.filter(t => t !== '--scope' && t !== 'scope' && t !== '--force' && t !== '--allow-unknown');
           if (!requested.length) {
-            await sessionReply(rootId, t('cmd.login.scope_usage', undefined, loc));
+            await loginReply(t('cmd.login.scope_usage', undefined, loc));
             break;
           }
           const unknown = requested.filter(x => !isKnownLarkUserScope(x, { allowUnknown: hasForce }));
           if (unknown.length) {
-            await sessionReply(rootId, t('cmd.login.scope_unknown', { scopes: unknown.join(' ') }, loc));
+            await loginReply(t('cmd.login.scope_unknown', { scopes: unknown.join(' ') }, loc));
             break;
           }
           const { authUrl: scopedUrl } = generateAuthUrl(
@@ -4041,7 +4060,7 @@ export async function handleCommand(
             requested,
             loginOpenId,
           );
-          await sessionReply(rootId, [
+          await loginReply([
             ...loginPromptLines(scopedUrl, loc, 'cmd.login.scope_title'),
             '',
             t('cmd.login.scope_footer', { scopes: requested.join(' ') }, loc),
@@ -4055,16 +4074,16 @@ export async function handleCommand(
         // 分两步而不是一步等：设备码流程要人去点链接，阻塞等待会把会话卡住，所以
         // `--begin` 拿链接先回，人点完再发 `done` 收尾。
         if (subCmd === 'bytedcli' || subCmd.startsWith('bytedcli ')) {
-          if (!loginOpenId) { await sessionReply(rootId, t('cmd.login.no_credentials', undefined, loc)); break; }
+          if (!loginOpenId) { await loginReply(t('cmd.login.no_credentials', undefined, loc)); break; }
           const done = subCmd.slice('bytedcli'.length).trim();
           if (done === 'done' || done === '完成') {
             const challenge = pendingBytedcliChallenge(loginOpenId);
             if (!challenge) {
-              await sessionReply(rootId, t('cmd.login.bytedcli_no_challenge', undefined, loc));
+              await loginReply(t('cmd.login.bytedcli_no_challenge', undefined, loc));
               break;
             }
             const { state, detail } = await completeBytedcliLogin(loginOpenId, challenge);
-            await sessionReply(rootId, state === 'authorized'
+            await loginReply(state === 'authorized'
               ? bytedcliLoginSuccessReply(botCfg2, loc)
               : state === 'pending'
                 ? t('cmd.login.bytedcli_pending', undefined, loc)
@@ -4075,10 +4094,10 @@ export async function handleCommand(
           }
           const started = await beginBytedcliLogin(loginOpenId);
           if (!started) {
-            await sessionReply(rootId, t('cmd.login.bytedcli_begin_failed', { detail: 'bytedcli auth login --begin' }, loc));
+            await loginReply(t('cmd.login.bytedcli_begin_failed', { detail: 'bytedcli auth login --begin' }, loc));
             break;
           }
-          await sessionReply(rootId, [
+          await loginReply([
             t('cmd.login.bytedcli_title', undefined, loc),
             '',
             t('cmd.login.bytedcli_step1', undefined, loc),
@@ -4101,7 +4120,7 @@ export async function handleCommand(
             FEED_GROUP_OAUTH_SCOPES,
             loginOpenId,
           );
-          await sessionReply(rootId, [
+          await loginReply([
             ...loginPromptLines(tagAuthUrl, loc, 'cmd.login.tags_title'),
             '',
             t('cmd.login.tags_footer', undefined, loc),
@@ -4115,7 +4134,7 @@ export async function handleCommand(
           [],
           loginOpenId,
         );
-        await sessionReply(rootId, [
+        await loginReply([
           ...loginPromptLines(authUrl, loc),
           '',
           t('cmd.login.footer', undefined, loc),

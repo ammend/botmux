@@ -1758,6 +1758,8 @@ export interface BotConfig {
    * device login is started. See services/trigger-user-auth.ts.
    */
   triggerUserAuth?: import('./services/trigger-user-auth.js').TriggerUserAuthConfig;
+  /** /login reply placement. Missing keeps the existing session reply route. */
+  loginReplyLocation?: import('./core/login-reply.js').LoginReplyLocation;
   /**
    * lark-cli 应用绑定开关（默认开启）。
    * 默认开启（未配置或 true）：会话内 lark-cli 默认以当前 Bot 应用凭证以 bot 身份调用，支持 --as user 与 --profile 透传；
@@ -4202,6 +4204,7 @@ export function parseBotConfigsFromText(jsonText: string): BotConfig[] {
         : normalizeRemoteRunnerConfig(entry.remoteRunner),
       codexInstancePool,
       ...(triggerUserAuth ? { triggerUserAuth } : {}),
+      loginReplyLocation: entry.loginReplyLocation === 'group-ephemeral' ? 'group-ephemeral' : undefined,
       larkToolBinding: typeof entry.larkToolBinding === 'boolean' ? entry.larkToolBinding : undefined,
       // Wire representation stays backwards compatible: oncall = legacy `true`;
       // only scratch is a string; off serializes as false.
