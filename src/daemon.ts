@@ -25514,7 +25514,7 @@ async function executeNewTopicSlash(slash: NewTopicSlashContext): Promise<boolea
       // permission gates inside their handlers) this branch MUST stay after
       // the canOperate gate above — their handlers do not repeat that gate.
       if (slashDecision.sessionPolicy === 'existing_only') {
-        await handleCommand(cmd, anchor, { ...parsed, content: commandContent }, invocationDeps, larkAppId);
+        await handleCommand(cmd, anchor, { ...parsed, content: commandContent, chatId, chatType }, invocationDeps, larkAppId);
         return true;
       }
       // Same rootMessageId reasoning as below in the main spawn path:
@@ -25611,7 +25611,7 @@ async function executeNewTopicSlash(slash: NewTopicSlashContext): Promise<boolea
         });
       }
       // Pass mention-stripped content so /command argument parsing works.
-      await handleCommand(cmd, anchor, { ...parsed, content: commandContent }, invocationDeps, larkAppId);
+      await handleCommand(cmd, anchor, { ...parsed, content: commandContent, chatId, chatType }, invocationDeps, larkAppId);
       return true;
     }
   }

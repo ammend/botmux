@@ -86,6 +86,22 @@ describe('bot-config store', () => {
     return { registry, store, pinStreamingCardChange };
   }
 
+  it('updates /login placement immediately and restores the legacy route on unset', async () => {
+    const { registry, store } = await loaded();
+    const spec = store.findConfigField('loginReplyLocation')!;
+    expect(store.coerceConfigValue(spec, 'public')).toMatchObject({ ok: false });
+    const selected = store.coerceConfigValue(spec, 'group-ephemeral');
+    expect(selected).toMatchObject({ ok: true, value: 'group-ephemeral' });
+    if (!selected.ok) return;
+    expect((await store.applyConfigField('app_default', spec, selected.value)).ok).toBe(true);
+    expect(readConfig().loginReplyLocation).toBe('group-ephemeral');
+    expect(registry.getBot('app_default').config.loginReplyLocation).toBe('group-ephemeral');
+    expect(registry.loadBotConfigs()[0]!.loginReplyLocation).toBe('group-ephemeral');
+    expect((await store.applyConfigField('app_default', spec, undefined)).ok).toBe(true);
+    expect(readConfig().loginReplyLocation).toBeUndefined();
+    expect(registry.getBot('app_default').config.loginReplyLocation).toBeUndefined();
+  });
+
   it('round-trips envPolicy through shared CLI coercion, file parsing, persistence and memory', async () => {
     const { registry, store } = await loaded({ envPolicy: { mode: 'strict', inherit: ['HTTPS_PROXY'] } });
     const spec = store.findConfigField('envPolicy')!;

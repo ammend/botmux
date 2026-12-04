@@ -566,6 +566,8 @@ export const messages: Record<string, string> = {
   'cmd.status.waiting': '等待中',
   'cmd.status.fallback_no_session': '当前话题没有活跃的会话。\nDaemon active sessions: {count}\n{cliName}: v{version}',
   'cmd.login.no_credentials': '❌ 无法获取应用凭证',
+  'cmd.login.human_only': '❌ 登录只能由真人发起。',
+  'cmd.login.private_delivery_failed': '❌ 授权消息未能私密发送。请先打开与此机器人的私聊，再重试 /login；或联系管理员检查机器人在群内的临时消息权限。',
   // 这几条走 stderr 给「命令没跑起来」的那个人看：必须说清是谁的授权缺了、
   // 以及怎么补。只说「拒绝」会让人反复重试同一条命令。
   // bytedcli 走 ByteCloud SSO，跟飞书是两个身份提供方，必须各授权一次。

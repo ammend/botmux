@@ -568,6 +568,8 @@ export const messages: Record<string, string> = {
   'cmd.status.waiting': 'idle',
   'cmd.status.fallback_no_session': 'No active session in this topic.\nDaemon active sessions: {count}\n{cliName}: v{version}',
   'cmd.login.no_credentials': '❌ Cannot read app credentials.',
+  'cmd.login.human_only': '❌ Only a person can start a login.',
+  'cmd.login.private_delivery_failed': '❌ Could not deliver the authorization message privately. Open a DM with this bot and retry /login, or ask an admin to check ephemeral message access in this group.',
   // Printed on stderr to whoever's command did not run: name whose
   // authorization is missing and how to supply it, or they just retry.
   // bytedcli uses ByteCloud SSO, a different identity provider from Feishu, so
